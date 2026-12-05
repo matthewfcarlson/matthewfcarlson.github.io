@@ -1,7 +1,6 @@
 ---
 title: "Blanket Ladder"
 publishDate: 2022-04-17T20:42:09-06:00
-date: 2022-02-19T20:38:57-06:00
 tags:
   - woodworking
 cover:
