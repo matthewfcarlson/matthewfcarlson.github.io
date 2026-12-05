@@ -1,6 +1,6 @@
 ---
 title: "My Homemade Robot Nag"
-date: 2026-04-07T15:26:00-05:00
+publishDate: 2026-04-07T15:26:00-05:00
 cover:
     image: "cover.png"
 tags:
