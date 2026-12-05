@@ -16,11 +16,11 @@ tags:
 Projects like [reverse engineer anything](https://github.com/morluto/rea) that offer AI skills and tools that can turn any shipped binary into actual code.
 
 While I think that is somewhat true and will become even more true over time, we aren't entirely there yet.
-But it clear that the world has turned upside down in the last few months and not everything has fallen out yet.
+But it's clear that the world has turned upside down in the last few months and not everything has fallen out yet.
 
 I tried to decompile a game to test that.
 
-There are many other articles out there such as [this guide about N64 from 2025](https://blog.chrislewis.au/using-coding-agents-to-decompile-nintendo-64-games/) or a [more recent one about a certain first person shooter](https://momo5502.com/posts/2026-10-09-game-decompilation/) that was taken down for copyright reasons.
+There are many other articles out there such as [this guide about N64 from 2025](https://blog.chrislewis.au/using-coding-agents-to-decompile-nintendo-64-games/) or a [more recent one about a certain first person shooter](https://momo5502.com/posts/2026-10-09-game-decompilation/) that was reportedly taken down for copyright reasons.
 
 I will try to add to the discourse rather than echo what has already been said.
 
@@ -50,7 +50,7 @@ I really thought that local models would be able to do it all, but I was quite w
 The basic idea of a decomp is you run a program like [ghidra](https://github.com/NationalSecurityAgency/ghidra) (a decompiling tool from the NSA of all people) that takes in assembly and turns it into very very terrible C.
 It tries to identify functions, classes, vtables, and the like.
 
-Xbox games are x86 because the console runs on a Pentium 3-class CPU, so you start with assembly like this:
+The original Xbox (not the Xbox 360) is basically a PC in a box: it runs on a Pentium 3-class x86 CPU, so you start with x86 assembly like this:
 
 ```asm
 sub   esp, 0x8
@@ -82,7 +82,7 @@ mov   [eax], ebp
 ...
 ret   0xc
 ```
-> Note: for this particular example, the assembly shown here does not come from the hulk game but is an example I made up.
+> Note: the assembly and decompiler output shown here do not come from the hulk game. They are illustrative examples I made up.
 
 Which ghidra turns into terrible c:
 
@@ -122,21 +122,21 @@ void ColorRGB888::lerp(unsigned int from, unsigned int to, float amount) {
 ```
 It's now obvious that this is a color lerp (linear interpolation) for an RGB888 color space.
 
-The goal is to take in the assembly, the C, and any context, and spin out C++ that we compile and prove matches the assembly exactly.
+The goal is to take in the assembly, the C, and any context, and spin out C++ that we compile and check matches the assembly exactly.
 
 Once you have every function matching exactly, you have a good starting point to rebuild it for other platforms, start making tweaks like skipping cutscenes, rewriting shaders, or adding new missions.
 
 ## How AI Does It
 
 The [pi-durable](https://earendil.com/posts/pi-durable/) seemed perfect for this kind of thing where it can spin up resumable conversations to try on each match.
-After collecting a copy of the iso, I analyzed the binary and realized there were roughly 27,477 functions I needed to match.
+After getting a copy of the game's iso, I analyzed the binary and realized there were roughly 27,477 functions I needed to match. (Some of my early numbers below use an older count of ~23k.)
 That number was different when I started because ghidra sometimes gets confused about where functions start and end, especially with inlining.
 
 Showing that this is something you can do without an expensive cloud subscription was a goal and so I started with Qwen3.6-35B-A3B.
 The performance of the local model on the macbook was 45 t/s with a fairly terrible match rate.
 Switching to Deepseek v4 was much better but it generated a measly 1-4 matches an hour due to the super slow tokens per second (5-6t/s is what my records say but that seems super slow).
 But it matched about 75% of the time locally (89% on the cloud version), rather than Qwen's ~45%.
-Assuming an average of 2.5/hour that's 457 days straight of running a model.
+Assuming an average of 2.5/hour that's roughly 458 days straight of running a model.
 Assuming we keep up with the pace of the past few months, dozens of new better models would come out in that time frame.
 
 I tried a few other local models (a bigger 180B Qwen3.8-Flash-Next, a 2-bit 27B Ternary-Bonsai, and Gemma 4 12B) but ran into similar issues where if they were smart enough to solve it, they were too slow to be useful.
@@ -153,7 +153,7 @@ Twenty USD was probably going to be a limit I was happy with.
 I have a spouse and a family and justifying "you spent how much on AI to do what" didn't feel like a particularly defensible position.
 A friend of mine mentioned paying for tokens directly was probably the least cost effective thing I could do; a subscription is almost always going to be cheaper per token.
 So, with an OpenAI subscription and an Anthropic subscription in hand, I was ready. (I later upgraded to the next tier of claude once usage limits became the bottleneck.)
-I plugged it into pi so pi-durable could pick it up.
+I plugged the OpenAI one into pi so pi-durable could pick it up, and used Claude Code for the Anthropic side.
 
 I started Oct 8th and had 12k of ~23k functions matched on the first day.
 That sounds great until you realize they were mostly tiny ones, only about 12% of the game's bytes.
@@ -168,8 +168,8 @@ The later version ulk-2 added equivalence (more on that later) and data from oth
 However, it completely fell apart on larger/longer functions with a near-0% success rate on any function over 100 bytes long.
 
 I had longer matches thanks to OpenAI but no reasoning to give the AI.
-Asking AI to provide reasoning often ran afoul of reason extraction guardrails and I had to phrase what I wanted very carefully.
-The reasoning suffers from a few biases and using AI output to fine tune a model may be against terms of service, I'll have to look. 
+The OpenAI models don't hand over their raw reasoning, so I had to settle for written explanations of the approach.
+Those explanations suffer from a few biases, and I want to double-check each provider's terms around training on model output before I release anything. 
 These formed the basis of ulk-3, which got 68 of my 93 test functions (~73%) with way fewer tries, but still falls apart on anything bigger (0 of 50 on 128-255 byte functions).
 
 The overall setup has the local model chewing through the backlog and anything it doesn't get after a few tries goes to a smarter model.
@@ -180,22 +180,22 @@ Adding that hint to the context often gave these small models what they needed t
 
 ## Shortcuts and Throwing Compute At It
 
-Matching larger functions gets harder and harder, so the AI proposed an alternative: proving functions as equivalent.
+Matching larger functions gets harder and harder, so the AI proposed an alternative: showing functions are equivalent.
 Assembly is lots of register swizzling and stack magic. If a function does x, y, and then returns z does it matter if it does x or y first?
 Sometimes, but plenty of times no.
 
 Rather than try to match perfectly, it built a fairly complex tool set it called equivalence.
 It's sort of a mix between a fuzzer and a tester.
-When proving a function as equivalent, it needs to produce the same effects (same calls in the same order, same memory writes, same return value) as the original in a simulated x86/x87 system, across a large number of inputs with a large amount of coverage.
+To call a function equivalent, it needs to produce the same effects (same calls in the same order, same memory writes, same return value) as the original in a simulated x86/x87 system, across a large number of inputs with a large amount of coverage.
 Similar to a fuzzer trying different inputs, it wants to see all the various paths and jumps get exercised.
 
 The other helpful piece was a hybrid build where it could patch functions into the game, load it in an emulator with a breakpoint set, check to make sure it got the right input/output and whether that matched the original binary exactly.
 This meant patching functions to remove all sources of randomness, which was easy: I just asked and claude did it.
-Without any randomness, I could play the game for up to ~10 minutes and have a decent snapshot to replay as we proved more and more functions as equivalent.
+Without any randomness, I could play the game for up to ~10 minutes and have a decent snapshot to replay as we verified more and more functions as equivalent.
 
 Some errors slipped through and it was helpful to throw the checker on another machine I had lying around to do 4-5x more inputs than my local mac was doing.
 
-I reached 100% verified on the 17th, 9 days later.
+I reached 100% of functions matched or verified equivalent on the 17th, 9 days later. (Equivalence here means "survived a lot of testing," not a formal proof.)
 These sorts of projects used to take a group of volunteers years.
 And I did most of it by directing claude from my phone and spending money.
 
@@ -210,8 +210,8 @@ And I did most of it by directing claude from my phone and spending money.
 
 There are easier ways to play an old game you love.
 An old xbox at the retro game store by my house is $50 and you can find a copy of a disk on your favorite auction sites for $5-10 USD.
-You can obtain a legal copy of a game iso and play it on an xbox emulator (this project leaned heavily on xemu).
-There are projects that recompile games like [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) which re-compiles xbox360 games into c++.
+If you own the game, you can make your own backup and play it on an xbox emulator (this project leaned heavily on xemu).
+There are projects that recompile games like [XenonRecomp](https://github.com/hedge-dev/XenonRecomp), which re-compiles Xbox 360 games into c++. The 360 is a different beast from the original Xbox, running PowerPC instead of x86.
 They are effectively hoisting the VM into the code itself as it maintains PowerPC CPU state as a variable into functions.
 Games still remain an opaque black box.
 
