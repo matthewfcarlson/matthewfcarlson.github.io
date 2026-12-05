@@ -14,13 +14,13 @@ timeout: 60000
 frontmatter:
   date:
   - publishDate
-  - :git
   - date
+  - :git
   expiryDate:
   - expiryDate
   lastmod:
-  - :git
   - lastmod
+  - :git
   - date
   - publishDate
   publishDate:
