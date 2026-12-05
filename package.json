@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "serve": "hugo server --disableFastRender --buildDrafts=true ",
-    "build": "hugo",
+    "check": "node scripts/check-content.mjs",
+    "build": "npm run check && hugo --minify",
     "dev": "npx wrangler pages dev -- npm run serve"
   },
   "dependencies": {
